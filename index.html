@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>芝麻开口</title>
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#fdf6e3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="芝麻开口">
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: linear-gradient(160deg, #fdf6e3 0%, #eaf6ff 55%, #f3fbf4 100%);
+  color: #25313f;
+  font-family: "Yuanti SC", "YouYuan", "Hiragino Maru Gothic ProN", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.sg-lock-card {
+  width: min(92vw, 380px);
+  padding: 34px 28px 28px;
+  text-align: center;
+  background: #fff;
+  border: 3px solid #bfe3ff;
+  border-radius: 30px;
+  box-shadow: 0 18px 45px rgba(64, 130, 190, .18);
+}
+.sg-lock-icon { font-size: 48px; line-height: 1; }
+h1 { margin: 12px 0 6px; font-size: 28px; letter-spacing: 1px; }
+p { margin: 0 0 22px; color: #768696; font-size: 14px; line-height: 1.6; }
+form { display: flex; flex-direction: column; gap: 12px; }
+input {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 17px;
+  color: #25313f;
+  text-align: center;
+  background: #f7fbff;
+  border: 2px solid #cfe8ff;
+  border-radius: 16px;
+  outline: none;
+}
+input:focus { border-color: #6fb7f5; box-shadow: 0 0 0 4px rgba(111, 183, 245, .16); }
+button {
+  height: 50px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(180deg, #7fcf8d, #4fb56a);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 5px 0 #3c9c59;
+  transition: transform .12s, box-shadow .12s;
+}
+button:hover { transform: translateY(-1px); }
+button:active { transform: translateY(3px); box-shadow: 0 2px 0 #3c9c59; }
+button:disabled { cursor: default; opacity: .65; transform: none; }
+.sg-msg { min-height: 22px; margin-top: 14px; font-size: 14px; color: #e45757; }
+.sg-msg.ok { color: #4d9a61; }
+.sg-prog { margin-top: 4px; }
+.sg-prog-bar { height: 12px; background: #eef3f8; border-radius: 999px; box-shadow: inset 0 0 0 2px #dde5ec; overflow: hidden; }
+.sg-prog-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #7fcf8d, #4fb56a); border-radius: 999px; transition: width .2s; }
+.sg-prog.indet .sg-prog-bar i { width: 35%; transition: none; animation: sgslide 1.1s ease-in-out infinite; }
+@keyframes sgslide { from { margin-left: -35%; } to { margin-left: 100%; } }
+.sg-prog small { display: block; margin-top: 6px; font-size: 13px; color: #768696; }
+.sg-env { margin: 10px 0 0; padding: 0; list-style: none; text-align: left; font-size: 14px; color: #5d6d7c; }
+.sg-env li { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; line-height: 1.5; }
+.sg-env .mk { flex: none; width: 18px; font-weight: 700; }
+.sg-env li.ok .mk { color: #4fb56a; }
+.sg-env li.bad { color: #e45757; }
+.sg-env li.bad .mk { color: #e45757; }
+.sg-env small { display: block; font-size: 12px; color: #93a2b1; }
+.sg-env li.bad small { color: #e89a9a; }
+.sg-env-warn {
+  margin-top: 14px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #b33a3a;
+  background: #fff3f3;
+  border: 2px solid #ffd0d0;
+  border-radius: 14px;
+}
+.sg-env-warn b { color: #8f2b2b; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="sg-lock-card">
+  <div class="sg-lock-icon">🔒</div>
+  <h1>芝麻开口</h1>
+  <p id="sg-lock-lead">请输入密码后开始游戏</p>
+  <form id="sg-lock-form" autocomplete="off">
+    <input id="sg-lock-pw" type="password" placeholder="密码" autocomplete="current-password" aria-label="密码" required>
+    <button id="sg-lock-btn" type="submit">解锁</button>
+  </form>
+  <div class="sg-msg" id="sg-lock-msg" role="status" aria-live="polite"></div>
+  <div class="sg-prog" id="sg-prog" hidden>
+    <div class="sg-prog-bar"><i id="sg-prog-fill"></i></div>
+    <small id="sg-prog-txt"></small>
+  </div>
+  <div class="sg-env-warn" id="sg-env-warn" hidden></div>
+  <ul class="sg-env" id="sg-env" aria-label="运行环境检查"></ul>
+  <noscript><p>需要开启 JavaScript 才能进入游戏。</p></noscript>
+</div>
+<script>
+(function () {
+  var BUILD = 'cdf9141d318c';
+  var BASE = new URL('./', location.href).href;
+  var PAYLOAD_URL = BASE + 'app.dat';
+  var DEC_PREFIX = 'sg-dec-';
+  var DEC_CACHE = DEC_PREFIX + BUILD;
+  var LOCK_CACHE = 'sg-lock-' + BUILD;
+  var KEY_PREFIX = 'sg-lock-key:';
+  var KEY_STORE = KEY_PREFIX + BUILD;
+  var MIME = {
+    html: 'text/html; charset=utf-8',
+    js: 'text/javascript; charset=utf-8',
+    css: 'text/css; charset=utf-8',
+    json: 'application/json; charset=utf-8',
+    woff2: 'font/woff2',
+    svg: 'image/svg+xml',
+    png: 'image/png',
+    webp: 'image/webp',
+    ico: 'image/x-icon',
+    txt: 'text/plain; charset=utf-8',
+    yaml: 'text/plain; charset=utf-8',
+    webmanifest: 'application/manifest+json'
+  };
+  var form = document.getElementById('sg-lock-form');
+  var input = document.getElementById('sg-lock-pw');
+  var btn = document.getElementById('sg-lock-btn');
+  var msg = document.getElementById('sg-lock-msg');
+  var lead = document.getElementById('sg-lock-lead');
+  var envEl = document.getElementById('sg-env');
+  var warnEl = document.getElementById('sg-env-warn');
+  var prog = document.getElementById('sg-prog');
+  var progFill = document.getElementById('sg-prog-fill');
+  var progTxt = document.getElementById('sg-prog-txt');
+  var swFail = false;
+  var unlocking = false;
+  var entered = false;
+  var ua = navigator.userAgent;
+  var inWechat = /MicroMessenger/i.test(ua);
+  var onIOS = /iPhone|iPad|iPod/i.test(ua);
+
+  function setMsg(text, ok) {
+    msg.textContent = text || '';
+    msg.className = 'sg-msg' + (ok ? ' ok' : '');
+  }
+  function setProgress(ratio, text) {
+    prog.hidden = false;
+    prog.classList.toggle('indet', !(ratio > 0));
+    progFill.style.width = ratio > 0 ? Math.min(100, Math.round(ratio * 100)) + '%' : '';
+    progTxt.textContent = text;
+  }
+  function hideProgress() {
+    prog.hidden = true;
+  }
+  function tick() {
+    return new Promise(function (resolve) { setTimeout(resolve, 30); });
+  }
+  function mb(bytes) {
+    return (bytes / 1048576).toFixed(1);
+  }
+  function b64ToBytes(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bytesToB64(bytes) {
+    var bin = '', i;
+    for (i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function readSavedKey() {
+    try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; }
+  }
+  function saveKey(b64) {
+    try { localStorage.setItem(KEY_STORE, b64); } catch (e) {}
+  }
+  function clearSavedKey() {
+    try { localStorage.removeItem(KEY_STORE); } catch (e) {}
+  }
+  function clearOldKeys() {
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(KEY_PREFIX) === 0 && k !== KEY_STORE) localStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
+  function checkEnv() {
+    return [
+      { key: 'https', need: true, ok: window.isSecureContext === true, name: 'HTTPS 安全连接', use: '加密功能的前提' },
+      { key: 'sw', need: true, ok: 'serviceWorker' in navigator && !swFail, name: 'Service Worker', use: '加载并缓存游戏内容' },
+      { key: 'crypto', need: true, ok: !!(window.crypto && crypto.subtle), name: 'Web Crypto', use: '解密游戏内容' },
+      { key: 'cache', need: true, ok: !!window.caches, name: 'Cache Storage', use: '离线存储游戏内容' },
+      { key: 'speech', need: false, ok: 'speechSynthesis' in window, name: '语音朗读', use: '可选，没有时会直接显示英文题目' }
+    ];
+  }
+  function renderEnv() {
+    var rows = checkEnv();
+    var missing = rows.filter(function (r) { return r.need && !r.ok; });
+    var noHttps = missing.some(function (r) { return r.key === 'https'; });
+    var names = missing.map(function (r) { return r.name; }).join('、');
+    var tip = '';
+    if (missing.length) {
+      if (noHttps) {
+        tip = '需要 <b>HTTPS 安全连接</b> 才能运行：请用 https:// 地址打开（本机测试可以用 localhost）。';
+      } else if (inWechat) {
+        tip = '微信内置浏览器缺少：<b>' + names + '</b>。请点右上角「···」，选择「' + (onIOS ? '在默认浏览器中打开' : '在浏览器打开') + '」。';
+      } else {
+        tip = '当前浏览器缺少：<b>' + names + '</b>。建议换 <b>Chrome</b>、系统自带浏览器（如 Safari）或其他现代浏览器打开。';
+      }
+    }
+    envEl.innerHTML = rows.map(function (r) {
+      return '<li class="' + (r.ok ? 'ok' : 'bad') + '"><span class="mk">' + (r.ok ? '✓' : '✗') + '</span><span>' + r.name + '<small>' + (r.ok ? r.use : (r.need ? '缺少，必须支持' : '不可用')) + '</small></span></li>';
+    }).join('');
+    warnEl.innerHTML = tip;
+    warnEl.hidden = !tip;
+    form.hidden = !!missing.length;
+    lead.textContent = missing.length ? '这个浏览器暂时无法运行游戏' : '请输入密码后开始游戏';
+  }
+  function envOk() {
+    return checkEnv().every(function (r) { return !r.need || r.ok; });
+  }
+  function mimeFor(rel) {
+    var ext = (rel.split('.').pop() || '').toLowerCase();
+    return MIME[ext] || 'application/octet-stream';
+  }
+  function waitController() {
+    if (navigator.serviceWorker.controller) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        resolve();
+      }
+      navigator.serviceWorker.addEventListener('controllerchange', finish);
+      setTimeout(finish, 6000);
+    });
+  }
+  function waitReady() {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(finish, 8000);
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (navigator.serviceWorker.controller) resolve();
+        else reject(new Error('sw'));
+      }
+      navigator.serviceWorker.ready.then(waitController).then(finish, finish);
+    });
+  }
+  function controllerBuild() {
+    return new Promise(function (resolve) {
+      var sw = navigator.serviceWorker.controller;
+      if (!sw) { resolve(''); return; }
+      var ch = new MessageChannel();
+      var timer = setTimeout(function () { resolve(''); }, 1500);
+      ch.port1.onmessage = function (e) {
+        clearTimeout(timer);
+        resolve((e.data && e.data.build) || '');
+      };
+      sw.postMessage({ type: 'build' }, [ch.port2]);
+    });
+  }
+  function clearOldDecrypted() {
+    if (!window.caches) return Promise.resolve();
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k.indexOf(DEC_PREFIX) === 0; }).map(function (k) { return caches.delete(k); }));
+    }).catch(function () {});
+  }
+  function fetchPayload() {
+    return fetch('./app.dat', { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('fetch');
+      var total = +res.headers.get('Content-Length') || 0;
+      if (!res.body || !res.body.getReader || !total) {
+        setProgress(0, '正在下载游戏内容…');
+        return res.arrayBuffer();
+      }
+      var reader = res.body.getReader();
+      var chunks = [];
+      var got = 0;
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return;
+          chunks.push(r.value);
+          got += r.value.length;
+          setProgress(got / total, '正在下载游戏内容… ' + Math.round(got / total * 100) + '%（' + mb(got) + ' / ' + mb(total) + ' MB）');
+          return pump();
+        });
+      }
+      return pump().then(function () {
+        var out = new Uint8Array(got), at = 0;
+        chunks.forEach(function (c) { out.set(c, at); at += c.length; });
+        return out.buffer;
+      });
+    }).then(function (buf) {
+      var dv = new DataView(buf);
+      var mlen = dv.getUint32(0);
+      var meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, mlen)));
+      return {
+        meta: meta,
+        ct: new Uint8Array(buf, 4 + mlen),
+        salt: b64ToBytes(meta.salt),
+        iv: b64ToBytes(meta.iv),
+        raw: buf
+      };
+    });
+  }
+  function keepPayload(buf) {
+    if (!window.caches) return Promise.resolve();
+    return caches.open(LOCK_CACHE).then(function (cache) {
+      return cache.put(PAYLOAD_URL, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } }));
+    }).catch(function () {});
+  }
+  function decryptWith(payload, key) {
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: payload.iv }, key, payload.ct);
+  }
+  function decryptPassword(pw, payload) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (baseKey) {
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: payload.salt, iterations: payload.meta.iter, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        true,
+        ['decrypt']
+      );
+    }).then(function (key) {
+      return decryptWith(payload, key).then(function (plain) {
+        return crypto.subtle.exportKey('raw', key).then(function (raw) {
+          saveKey(bytesToB64(new Uint8Array(raw)));
+          return plain;
+        });
+      });
+    });
+  }
+  function decryptSaved(b64, payload) {
+    return crypto.subtle.importKey('raw', b64ToBytes(b64), { name: 'AES-GCM' }, false, ['decrypt']).then(function (key) {
+      return decryptWith(payload, key);
+    });
+  }
+  function enterGame(plain) {
+    var files = JSON.parse(new TextDecoder().decode(plain));
+    var names = Object.keys(files);
+    var done = 0;
+    function put(cache, rel) {
+      var response = new Response(b64ToBytes(files[rel]), { status: 200, headers: { 'Content-Type': mimeFor(rel) } });
+      return cache.put(BASE + rel, response).then(function () {
+        done++;
+        setProgress(done / names.length, '正在安装游戏内容… ' + done + '/' + names.length);
+      });
+    }
+    function batch(cache, at) {
+      var part = names.slice(at, at + 8);
+      if (!part.length) return Promise.resolve();
+      return Promise.all(part.map(function (rel) { return put(cache, rel); })).then(function () { return batch(cache, at + 8); });
+    }
+    setProgress(0.02, '正在安装游戏内容… 0/' + names.length);
+    return tick().then(function () {
+      return caches.open(DEC_CACHE);
+    }).then(function (cache) {
+      return batch(cache, 0);
+    }).then(function () {
+      setProgress(0, '正在启动…');
+      return tick();
+    }).then(function () {
+      return waitReady();
+    }).then(function () {
+      return controllerBuild();
+    }).then(function (build) {
+      var html;
+      if (build && build !== BUILD) { location.reload(); return; }
+      entered = true;
+      hideProgress();
+      html = new TextDecoder().decode(b64ToBytes(files['index.html'])).replace(/<head[^>]*>/i, function (tag) { return tag + '<meta name="sg-build" content="' + BUILD + '">'; });
+      document.open();
+      document.write(html);
+      document.close();
+    });
+  }
+  function unlock(pw) {
+    var payload;
+    btn.disabled = true;
+    unlocking = true;
+    setMsg(pw ? '正在解锁…' : '正在自动解锁…', true);
+    setProgress(0, '正在下载游戏内容…');
+    clearOldDecrypted().then(fetchPayload).then(function (p) {
+      payload = p;
+      setProgress(0, '正在解密…');
+      return tick();
+    }).then(function () {
+      return pw ? decryptPassword(pw, payload) : decryptSaved(readSavedKey(), payload);
+    }).then(function (plain) {
+      return keepPayload(payload.raw).then(function () { return enterGame(plain); });
+    }).catch(function (err) {
+      if (!pw && err && err.name === 'OperationError') {
+        clearSavedKey();
+        btn.disabled = false;
+        unlocking = false;
+        hideProgress();
+        setMsg('');
+        return;
+      }
+      showError(err);
+    });
+  }
+  function showError(err) {
+    hideProgress();
+    unlocking = false;
+    if (err && err.name === 'OperationError') {
+      setMsg('密码不对，请再试一次');
+    } else if (err && err.message === 'fetch') {
+      setMsg('加载加密内容失败，请检查网络');
+    } else if (err && err.message === 'sw') {
+      swFail = true;
+      renderEnv();
+      setMsg('页面缓存没有启动成功：请刷新重试，或换 Chrome / 系统自带浏览器打开');
+    } else {
+      setMsg('解锁失败，请再试一次');
+      if (window.console) console.error(err);
+    }
+    btn.disabled = false;
+    input.select();
+  }
+
+  clearOldKeys();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data;
+      if (d && d.type === 'build' && d.build !== BUILD && !entered && !unlocking) location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+      if (reg.update) reg.update().catch(function () {});
+    }).catch(function () {
+      swFail = true;
+      renderEnv();
+    });
+  }
+  clearOldDecrypted();
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pw = input.value;
+    if (!pw || btn.disabled || !envOk()) return;
+    unlock(pw);
+  });
+
+  renderEnv();
+  if (readSavedKey() && envOk()) unlock('');
+})();
+</script>
+</body>
+</html>
